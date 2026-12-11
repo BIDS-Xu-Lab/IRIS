@@ -593,6 +593,7 @@ void LargeVis::ann_thread(int id)
     long long count = new_only ? n_vertices - n_old_vertices : n_vertices;
 	long long lo = id * count / n_threads + start;
 	long long hi = (id + 1) * count / n_threads + start;
+	const long long progress_stride = std::max(1LL, (hi - lo) / 100);
 	AnnoyIndex<int, real, Euclidean, Kiss64Random> *cur_annoy_index = NULL;
 	//printf("lo: %d, hi: %d\n", lo, hi);fflush(stdout);
 
@@ -606,7 +607,8 @@ void LargeVis::ann_thread(int id)
 	for (long long i = lo; i < hi; ++i)
 	{
 		if (interrupt) break;
-		if ( id == 0 && i > lo && (i-lo)%((hi-lo)/100) == 0 ) logoutp("%cQuerying ANN index with %d neighbors ......%lld%%", 13, n_neighbors, 100*(i-lo)/((hi-lo))+1);
+		if (id == 0 && i > lo && (i - lo) % progress_stride == 0)
+			logoutp("%cQuerying ANN index with %d neighbors ......%lld%%", 13, n_neighbors, 100 * (i - lo) / (hi - lo) + 1);
 		cur_annoy_index->get_nns_by_item(i, n_neighbors + 1, (n_neighbors + 1) * n_trees, &knn_vec[i], NULL);
 		for (long long j = 0; j < knn_vec[i].size(); ++j)
 			if (knn_vec[i][j] == i)
@@ -975,6 +977,7 @@ void LargeVis::visualize_thread(int id)
 	real grad_clip_rho = 0.001;
 	real beta_cur = 1;
 	long long updates = 0;
+	const long long checkpoint_stride = std::max(1LL, n_samples / 10000000);
 	char buffer[10000];
 	while (1)
 	{
@@ -990,7 +993,7 @@ void LargeVis::visualize_thread(int id)
 			beta_cur = 0;//(1 - edge_count_actual / (n_samples + 1.0))*(1.-beta)+beta;
 			logoutp("%cFitting model\tAlpha: %f\tProgress: %.3lf%%", 13, cur_alpha, (real)edge_count_actual / (real)(n_samples + 1) * 100);
 			const bool checkpoints = true;
-			if (checkpoints && id == 0 && updates++ % (n_samples/10000000) == 0)
+			if (checkpoints && id == 0 && updates++ % checkpoint_stride == 0)
 			{
 				sprintf(buffer, "%lld.out", 10000000 * updates / n_samples);
 				//save(buffer);
